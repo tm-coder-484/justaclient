@@ -131,7 +131,9 @@ while ($true) {
 				$artCheckAt = [DateTime]::Now
 				try {
 					$stream = Await ($props.Thumbnail.OpenReadAsync()) $streamType
-					$net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+					# PowerShell sees the stream as a bare COM object and finds no AsStreamForRead that takes it ("Cannot
+					# find an overload"), for every player. Called through reflection, .NET asks the object for the interface.
+					$net = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@([Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime])).Invoke($null, @($stream))
 					$mem = New-Object System.IO.MemoryStream
 					$net.CopyTo($mem)
 					$net.Dispose()
