@@ -113,6 +113,7 @@ public final class NowPlayingHud extends HudFeature {
 		return cardWidth;
 	}
 	private final BoolSetting spotifyOnly = bool("spotify_only", "Spotify only (app or web player, ignore other players)", true);
+	private final BoolSetting humLink = bool("hum_link", "Hum: control it directly (instant keys; shown even with Spotify only on)", true);
 	private final BoolSetting artColors = bool("art_colors", "Colours from the album cover", true);
 	private final BoolSetting backdrop = bool("backdrop", "Blurred cover behind the card", true);
 	private final ChoiceSetting<LyricsMode> lyrics = choice("lyrics", "Synced lyrics (from lrclib.net)", LyricsMode.TWO);
@@ -135,6 +136,7 @@ public final class NowPlayingHud extends HudFeature {
 	private final KeySetting playKey = key("play_key", "Play / pause key", KeySetting.NONE);
 	private final KeySetting nextKey = key("next_key", "Next track key", KeySetting.NONE);
 	private final KeySetting previousKey = key("previous_key", "Previous track key", KeySetting.NONE);
+	private final KeySetting humKey = key("hum_key", "Open the Hum player (playlists and songs) key", KeySetting.NONE);
 
 	private @Nullable SmoothTexture cover;
 	private @Nullable SmoothTexture back;
@@ -161,6 +163,7 @@ public final class NowPlayingHud extends HudFeature {
 	private final Animation appear = new Animation(Easing.CUBIC_OUT, 260, 0f);
 	private final Animation playing = new Animation(Easing.CUBIC_OUT, 200, 0f);
 	private final boolean[] keyWasDown = new boolean[3];
+	private boolean humKeyWasDown;
 	private boolean lyricsShown;
 	/** Where the media buttons were last drawn, in widget space, for clicks from the chat screen. */
 	private final float[] buttonX = new float[3];
@@ -177,7 +180,7 @@ public final class NowPlayingHud extends HudFeature {
 
 	@Override
 	protected void onEnable() {
-		NowPlaying.start(spotifyOnly.on(), wantsLyrics());
+		NowPlaying.start(spotifyOnly.on(), wantsLyrics(), humLink.on());
 	}
 
 	@Override
@@ -187,8 +190,13 @@ public final class NowPlayingHud extends HudFeature {
 
 	@Override
 	public void tick() {
-		NowPlaying.start(spotifyOnly.on(), wantsLyrics());
+		NowPlaying.start(spotifyOnly.on(), wantsLyrics(), humLink.on());
 		Minecraft mc = Minecraft.getInstance();
+		boolean humDown = mc.screen == null && humKey.isDown();
+		if (humDown && !humKeyWasDown) {
+			mc.setScreen(new dev.justaclient.ui.HumScreen(null));
+		}
+		humKeyWasDown = humDown;
 		KeySetting[] keys = {playKey, nextKey, previousKey};
 		MediaSource.Command[] commands = {MediaSource.Command.TOGGLE, MediaSource.Command.NEXT, MediaSource.Command.PREVIOUS};
 		for (int i = 0; i < keys.length; i++) {

@@ -24,6 +24,8 @@ final class WindowsSource implements MediaSource {
 	private @Nullable Process process;
 	private @Nullable Path dir;
 	private volatile MediaState latest = MediaState.none();
+	private volatile Runnable onChange = () -> {
+	};
 	private long startedAt;
 	private int failures;
 
@@ -87,8 +89,15 @@ final class WindowsSource implements MediaSource {
 					continue;
 				}
 				try {
-					latest = parse(JsonParser.parseString(line).getAsJsonObject());
+					MediaState before = latest;
+					MediaState now = parse(JsonParser.parseString(line).getAsJsonObject());
+					latest = now;
 					failures = 0;
+					// Worth showing straight away: another song, play or pause, a new cover, or a jump in the song.
+					if (before.status() != now.status() || !before.trackKey().equals(now.trackKey()) || !java.util.Objects.equals(before.art(), now.art())
+						|| Math.abs(before.positionNow() - now.positionMs()) > 300) {
+						onChange.run();
+					}
 				} catch (RuntimeException e) {
 					// A malformed line; keep the last good reading.
 				}
@@ -150,6 +159,11 @@ final class WindowsSource implements MediaSource {
 	}
 
 	@Override
+	public void onChange(Runnable listener) {
+		onChange = listener;
+	}
+
+	@Override
 	public MediaState poll() {
 		ensureRunning();
 		return latest;
@@ -182,5 +196,7 @@ final class WindowsSource implements MediaSource {
 			p.destroy();
 		}
 		process = null;
+		// Whatever it last said is out of date the moment it is gone.
+		latest = MediaState.none();
 	}
 }

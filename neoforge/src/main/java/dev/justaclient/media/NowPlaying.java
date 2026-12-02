@@ -4,11 +4,15 @@ import dev.justaclient.Justaclient;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Keeps track of what the system music player is doing. A background thread polls the platform's {@link MediaSource};
  * a second thread loads album art and lyrics when the track changes. The render thread only reads fields.
+ *
+ * <p>The poll thread sleeps between readings but is woken at once by a media key and by a source that has news, so a
+ * key press is sent the moment it is pressed and its result is shown the moment it is known.
  */
 public final class NowPlaying {
 	private static final ExecutorService LOADER = Executors.newSingleThreadExecutor(r -> {
@@ -33,6 +37,7 @@ public final class NowPlaying {
 	private static volatile float tempo;
 	private static volatile boolean wantLyrics = true;
 	private static volatile boolean spotifyOnly;
+	private static volatile boolean humLink;
 	private static volatile @Nullable Thread poller;
 	private static volatile int generation;
 
@@ -44,16 +49,20 @@ public final class NowPlaying {
 	private NowPlaying() {
 	}
 
-	/** Starts polling, or restarts it if the player choice changed. */
-	public static synchronized void start(boolean onlySpotify, boolean fetchLyrics) {
+	/**
+	 * Starts polling, or restarts it if the player choice changed. {@code hum} uses the direct line to Hum, the
+	 * background music player, whenever Hum is running.
+	 */
+	public static synchronized void start(boolean onlySpotify, boolean fetchLyrics, boolean hum) {
 		wantLyrics = fetchLyrics;
-		if (poller != null && onlySpotify == spotifyOnly) {
+		if (poller != null && onlySpotify == spotifyOnly && hum == humLink) {
 			return;
 		}
 		stop();
 		spotifyOnly = onlySpotify;
+		humLink = hum;
 		int gen = ++generation;
-		Thread t = new Thread(() -> loop(gen, onlySpotify), "Justaclient media poll");
+		Thread t = new Thread(() -> loop(gen, onlySpotify, hum), "Justaclient media poll");
 		t.setDaemon(true);
 		poller = t;
 		t.start();
@@ -69,8 +78,17 @@ public final class NowPlaying {
 		state = MediaState.none();
 	}
 
+	/** Ends the poll thread's sleep: there is a command to send or a new reading to take. */
+	private static void wake() {
+		Thread t = poller;
+		if (t != null) {
+			LockSupport.unpark(t);
+		}
+	}
+
 	public static void send(MediaSource.Command command) {
 		COMMANDS.add(command);
+		wake();
 		// Feels instant: flip play/pause locally, the next reading confirms it.
 		if (command == MediaSource.Command.TOGGLE && state.hasTrack()) {
 			MediaState s = state;
@@ -111,6 +129,8 @@ public final class NowPlaying {
 			return out;
 		}
 		out.add("Player: " + (s.player().isBlank() ? "none" : s.player()) + (spotifyOnly ? "  (Spotify only)" : "  (any player)"));
+		out.add("Hum: " + (!humLink ? "direct control is switched off in the card's settings"
+			: dev.justaclient.common.hum.HumLink.system().connected() ? "connected, controlled directly" : "not running"));
 		if (!s.hasTrack()) {
 			return out;
 		}
@@ -140,8 +160,9 @@ public final class NowPlaying {
 		clockRunning = running;
 	}
 
-	private static void loop(int gen, boolean onlySpotify) {
-		try (MediaSource source = MediaSource.create(onlySpotify)) {
+	private static void loop(int gen, boolean onlySpotify, boolean hum) {
+		try (MediaSource source = MediaSource.create(onlySpotify, hum)) {
+			source.onChange(NowPlaying::wake);
 			String lastKey = "";
 			String lastArt = "";
 			String searchedKey = "";
@@ -149,10 +170,13 @@ public final class NowPlaying {
 			// The track the current lyrics belong to, and when they were last asked for.
 			String lyricsKey = "";
 			long lyricsAt = 0L;
+			// Readings still to be taken in quick succession after a media key, to catch the player's answer.
+			int quick = 0;
 			while (gen == generation) {
 				MediaSource.Command command;
 				while ((command = COMMANDS.poll()) != null) {
 					source.send(command);
+					quick = 4;
 				}
 				MediaState next;
 				try {
@@ -259,10 +283,12 @@ public final class NowPlaying {
 						}
 					});
 				}
-				Thread.sleep(next.status() == MediaState.Status.UNAVAILABLE ? 5000 : 500);
+				// Until the next reading is due, or sooner if woken. A wake-up that came while the loop was busy is not lost:
+				// the sleep then ends at once.
+				long pause = next.status() == MediaState.Status.UNAVAILABLE ? 5000L : quick > 0 ? 120L : 500L;
+				quick = Math.max(0, quick - 1);
+				LockSupport.parkNanos(pause * 1_000_000L);
 			}
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
 		} catch (RuntimeException e) {
 			Justaclient.LOGGER.warn("Now playing stopped", e);
 		}

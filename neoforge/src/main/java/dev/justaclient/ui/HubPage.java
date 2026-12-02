@@ -71,6 +71,8 @@ public final class HubPage {
 			dev.justaclient.feature.impl.StorageMemoryFeature.class, StorageScreen::new, () -> true));
 		TILES.add(new Tile(Icons.LEAF, "Biome effects", "Particles, tint, fog colour and ambience for each biome",
 			dev.justaclient.feature.impl.BiomeEffectsFeature.class, BiomeEffectsScreen::new, () -> true));
+		TILES.add(new Tile(Icons.MUSIC, "Hum", "Your own music: playlists, songs and controls for the Hum player", null, HumScreen::new,
+			HumScreen::available));
 		TILES.add(new Tile(Icons.FLASK, "Labs", "Experimental features and the self-test", LabsFeature.class, LabsScreen::new, () -> true));
 	}
 

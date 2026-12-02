@@ -1,5 +1,6 @@
 # Justaclient now-playing helper for Windows. Reads the system media session (the same one the volume flyout shows)
-# through WinRT and prints one JSON line about twice a second. Media keys arrive as a word in $CmdFile.
+# through WinRT and prints one JSON line about twice a second. Media keys arrive as a word in $CmdFile; the file is
+# looked for every few hundredths of a second, so a key is passed on as soon as it is pressed.
 param([string]$ArtDir, [string]$CmdFile, [string]$Only, [int]$ParentPid)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -73,6 +74,7 @@ $artHash = ''
 $artIndex = 0
 $keyAt = [DateTime]::Now
 $artCheckAt = [DateTime]::MinValue
+$quickUntil = [DateTime]::MinValue
 $md5 = [System.Security.Cryptography.MD5]::Create()
 while ($true) {
 	# Stop with the game, even if it crashed without closing us.
@@ -93,6 +95,8 @@ while ($true) {
 		if (Test-Path -LiteralPath $CmdFile) {
 			$cmd = ([IO.File]::ReadAllText($CmdFile)).Trim()
 			Remove-Item -LiteralPath $CmdFile -ErrorAction SilentlyContinue
+			# The player takes a moment to act on a key: read it more often for a while, to show the result promptly.
+			$quickUntil = [DateTime]::Now.AddMilliseconds(1500)
 			if ($null -ne $session) {
 				switch ($cmd) {
 					'toggle' { $null = Await ($session.TryTogglePlayPauseAsync()) ([bool]) }
@@ -167,5 +171,12 @@ while ($true) {
 		Say @{ status = 'error'; message = "$_" }
 		Start-Sleep -Milliseconds 1500
 	}
-	Start-Sleep -Milliseconds 400
+	# Until the next reading is due, or a media key arrives.
+	$pause = 400
+	if ([DateTime]::Now -lt $quickUntil) { $pause = 100 }
+	$waited = [Diagnostics.Stopwatch]::StartNew()
+	while ($waited.ElapsedMilliseconds -lt $pause) {
+		if ([IO.File]::Exists($CmdFile)) { break }
+		Start-Sleep -Milliseconds 40
+	}
 }

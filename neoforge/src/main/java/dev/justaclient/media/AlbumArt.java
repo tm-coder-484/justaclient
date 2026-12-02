@@ -58,6 +58,16 @@ public record AlbumArt(int[] cover, int[] backdrop, int accent, int shade) {
 		}
 	}
 
+	/** Decodes a picture that is already in memory. Null if it is not one. */
+	public static @Nullable AlbumArt decode(byte[] bytes) {
+		try {
+			BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+			return image == null ? null : from(image);
+		} catch (IOException | RuntimeException | LinkageError e) {
+			return null;
+		}
+	}
+
 	/**
 	 * Finds the cover on the iTunes Search API by title and artist (no account needed), for players that send no cover
 	 * or one that cannot be read. Null if there is no confident match.

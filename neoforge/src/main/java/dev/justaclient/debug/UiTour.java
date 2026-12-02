@@ -91,6 +91,7 @@ public final class UiTour {
 		STOPS.add(new Stop("worldarchive", false, () -> new dev.justaclient.ui.WorldArchiveScreen(null)));
 		STOPS.add(new Stop("potions", false, () -> new dev.justaclient.ui.PotionGuideScreen(null)));
 		STOPS.add(new Stop("labs", false, () -> new dev.justaclient.ui.LabsScreen(null)));
+		STOPS.add(new Stop("hum", false, () -> new dev.justaclient.ui.HumScreen(null)));
 		STOPS.add(new Stop("biomes", false, () -> new dev.justaclient.ui.BiomeEffectsScreen(null)));
 		STOPS.add(new Stop("messages", false, () -> new dev.justaclient.ui.MessagesScreen(null, null)));
 		STOPS.add(new Stop("confirm", false, () -> new dev.justaclient.ui.JacConfirmScreen(null, dev.justaclient.render.Icons.TRASH, "Delete this world?",
