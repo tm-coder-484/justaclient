@@ -28,6 +28,7 @@ neoForge {
             if (project.hasProperty('jacSmokeWorld')) systemProperty 'justaclient.smokeWorld', 'true'
             if (project.hasProperty('jacSmokeSpatial')) systemProperty 'justaclient.smokeSpatial', 'true'
             if (project.hasProperty('jacSelfTest')) systemProperty 'justaclient.selftest', 'true'
+            if (project.hasProperty('jacHumDemo')) systemProperty 'justaclient.humDemo', 'true'
             if (project.hasProperty('jacUiTour')) {
                 systemProperty 'justaclient.uiTour', project.property('jacUiTour').toString()
                 if (project.hasProperty('jacUiWait')) systemProperty 'justaclient.uiTourWait', project.property('jacUiWait').toString()

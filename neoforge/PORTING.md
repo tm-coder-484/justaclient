@@ -36,6 +36,26 @@ to this directory. Install into a NeoForge 1.21.1 instance, not a Fabric instanc
   files are MIT-licensed and regenerated with `python tools/generate_ambience.py`
   (requires ffmpeg). No later-version Minecraft audio is redistributed.
 
+## Hum player
+
+This build can control Hum, a background music player for Windows with no window, over Hum's own control channel (a
+named pipe on the same computer) instead of through Windows' media controls.
+
+- **The Hum screen**: the Command Centre's **Hum** tile, `/jhum`, or the key under Spotify > "Open the Hum player".
+  Playlists (the folders in Hum's music folder, and .m3u files), the songs of the one clicked, search, and a bar
+  with seek, previous / play / next, shuffle, repeat and volume. Space pauses; the arrow keys skip.
+- **The Spotify card** reads Hum directly whenever Hum is running (Spotify > "Hum: control it directly", on by
+  default), whatever "Spotify only" says. Media keys reach Hum the moment they are pressed, and while Hum plays the
+  PowerShell helper is shut down.
+- **Every player**: the media poll thread is woken by a key press and by a source with news instead of sleeping out
+  its half second, and the PowerShell helper looks for a key every 40 ms and reads the player more often for a
+  moment after one.
+- The link and its parsing are plain Java in `../common/` (`dev.justaclient.common.hum`) with unit tests; the screen,
+  the card setting and the command are in this tree only for now.
+- `./gradlew runClient -PjacHumDemo=1` connects to a pretend Hum with a made-up music folder, on any system.
+
+![The Hum screen](../docs/screenshots/neoforge-hum.png)
+
 ## Validation
 
 - Gradle 9.2.1 build succeeds; all 270 JUnit tests pass.

@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Player;
  * <li>{@code /landmarks} (or {@code /jlandmarks}): the landmark board</li>
  * <li>{@code /lastdeath} (or {@code /jdeath}): the death recap and earlier deaths</li>
  * <li>{@code /ck}: kits; {@code /ck save [name]}, {@code /ck preview|load|check <name>}, {@code /ck stop}, {@code /ck list}</li>
+ * <li>{@code /jhum}: the Hum player: playlists, songs and controls for the Hum background music player</li>
  * <li>{@code /jmedia}: what the Spotify card sees (player, track, timeline, cover, lyrics), for working out why
  * something is missing</li>
  * </ul>
@@ -221,6 +222,11 @@ public final class JacCommands {
 					return 1;
 				}));
 			}
+			dispatcher.register(literal("jhum").executes(ctx -> {
+				Minecraft mc = Minecraft.getInstance();
+				mc.execute(() -> mc.setScreen(new dev.justaclient.ui.HumScreen(null)));
+				return 1;
+			}));
 			dispatcher.register(literal("jmedia").executes(ctx -> {
 				ctx.getSource().sendSuccess(() -> Component.literal("Justaclient media").withStyle(ChatFormatting.BOLD), false);
 				for (String line : NowPlaying.describe()) {
